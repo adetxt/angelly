@@ -1,4 +1,9 @@
-use std::{collections::HashMap, ffi::c_void, ptr, slice, sync::Arc};
+use std::{
+    collections::HashMap,
+    ffi::c_void,
+    ptr, slice,
+    sync::{Arc, Once},
+};
 
 use vt_sys as sys;
 
@@ -40,6 +45,53 @@ impl Drop for ImageIterator {
     fn drop(&mut self) {
         unsafe { sys::ghostty_render_state_image_iterator_free(self.0) };
     }
+}
+
+pub(crate) fn install_png_decoder() {
+    static INSTALL: Once = Once::new();
+    INSTALL.call_once(|| {
+        let result = unsafe {
+            sys::ghostty_sys_set(
+                sys::GhosttySysOption::GHOSTTY_SYS_OPT_DECODE_PNG,
+                decode_png as *const c_void,
+            )
+        };
+        check(result, "sys_set_decode_png");
+    });
+}
+
+unsafe extern "C" fn decode_png(
+    _userdata: *mut c_void,
+    allocator: *const sys::GhosttyAllocator,
+    data: *const u8,
+    data_len: usize,
+    out: *mut sys::GhosttySysImage,
+) -> bool {
+    if data.is_null() || out.is_null() {
+        return false;
+    }
+    let Ok(image) = image::load_from_memory_with_format(
+        slice::from_raw_parts(data, data_len),
+        image::ImageFormat::Png,
+    ) else {
+        return false;
+    };
+    let rgba = image.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    let pixels = rgba.into_raw();
+    let len = pixels.len();
+    let buffer = sys::ghostty_alloc(allocator, len);
+    if buffer.is_null() {
+        return false;
+    }
+    ptr::copy_nonoverlapping(pixels.as_ptr(), buffer, len);
+    out.write(sys::GhosttySysImage {
+        width,
+        height,
+        data: buffer,
+        data_len: len,
+    });
+    true
 }
 
 impl Term {

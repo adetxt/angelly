@@ -7,6 +7,7 @@ edition = "2021"
 vt-sys = { path = "../vt-sys" }
 portable-pty = "0.9"
 base64 = "0.22"
+image = { version = "0.25", default-features = false, features = ["png"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
