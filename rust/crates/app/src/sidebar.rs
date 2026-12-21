@@ -98,6 +98,7 @@ pub fn render(
         .child(
             div()
                 .v_flex()
+                .flex_none()
                 .min_h_full()
                 .gap(px(2.))
                 .px(px(8.))
