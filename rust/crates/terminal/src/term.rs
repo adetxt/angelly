@@ -130,6 +130,7 @@ unsafe impl Send for Term {}
 
 impl Term {
     pub fn new(cols: u16, rows: u16) -> Term {
+        crate::images::install_png_decoder();
         let (cols, rows) = (cols.max(1), rows.max(1));
         unsafe {
             let mut raw = ptr::null_mut();

@@ -85,6 +85,28 @@ fn kitty_images_fixed_placement_updates_scrolls_and_deletes() {
 }
 
 #[test]
+fn kitty_images_png_payload_decodes() {
+    use base64::Engine;
+    let mut png = Vec::new();
+    let pixels = image::RgbaImage::from_pixel(2, 1, image::Rgba([255, 0, 0, 128]));
+    image::DynamicImage::ImageRgba8(pixels)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    let payload = base64::engine::general_purpose::STANDARD.encode(&png);
+    let mut t = term(10, 5);
+    feed(
+        &mut t,
+        &format!("\x1b[3;2H\x1b_Ga=T,t=d,f=100,c=2,r=1,q=2,i=1,m=0,C=1;{payload}\x1b\\"),
+    );
+    let f = frame(&mut t);
+    assert_eq!(f.images.len(), 1);
+    let p = &f.images[0];
+    assert_eq!((p.col, p.row), (1, 2));
+    assert_eq!((p.image.width, p.image.height), (2, 1));
+    assert_eq!(p.image.rgba, [255, 0, 0, 128, 255, 0, 0, 128]);
+}
+
+#[test]
 fn plain_text_and_cursor() {
     let mut t = term(20, 5);
     feed(&mut t, "hello\r\nworld");
