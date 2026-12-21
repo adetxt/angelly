@@ -42,7 +42,20 @@ jobs:
 
       - name: Build
         run: |
-          (cd rust/third_party/ghostty && zig build resources -Doptimize=ReleaseFast --prefix "$RUNNER_TEMP/angelly-resources")
+          cat > rust/third_party/ghostty/.angelly-resources-build.zig <<'EOF'
+          const std = @import("std");
+          const buildpkg = @import("src/build/main.zig");
+
+          pub fn build(b: *std.Build) !void {
+            const config = try buildpkg.Config.init(b, @import("build.zig.zon").version, "0.1.0-dev");
+            const deps = try buildpkg.SharedDeps.init(b, &config);
+            const resources = try buildpkg.GhosttyResources.init(b, &config, &deps);
+            const step = b.step("resources", "Build Ghostty runtime resources for packaging");
+            resources.addStepDependencies(step);
+          }
+          EOF
+          (cd rust/third_party/ghostty && zig build --build-file .angelly-resources-build.zig resources -Doptimize=ReleaseFast --prefix "$RUNNER_TEMP/angelly-resources")
+          rm -f rust/third_party/ghostty/.angelly-resources-build.zig
           GHOSTTY_RESOURCES_SRC="$RUNNER_TEMP/angelly-resources/share" \
             rust/scripts/bundle-macos.sh --universal --bundle-id com.adetxt.angelly
 
